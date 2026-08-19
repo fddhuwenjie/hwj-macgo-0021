@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>审批轮次证据链</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header><strong>审批轮次证据链</strong><span id="health">正在连接本地服务</span></header>
+  <main>
+    <section class="titlebar">
+      <div><p id="proposal-id">提案 PR-2026-104</p><h1 id="proposal-title">核心结算规则调整</h1><small id="round-summary">第 4 轮 · 摘要 9f82c1 · 参与者快照已冻结</small></div>
+      <div class="actions"><button id="refresh">刷新</button><button class="primary">提交决策</button></div>
+    </section>
+    <nav><button class="active">当前轮次</button><button>历史差异</button><button>证据来源</button><button>审计记录</button></nav>
+    <section class="stats">
+      <article><span>已决策</span><b>5 / 8</b><small>通过门槛 6</small></article>
+      <article><span>当前阻塞者</span><b id="blocker-count">3</b><small>1 人即将超时</small></article>
+      <article><span>附加条件</span><b>2</b><small>需在通过前确认</small></article>
+      <article><span>证据节点</span><b id="evidence-count">18</b><small id="evidence-status">哈希链完整</small></article>
+    </section>
+    <section class="panel">
+      <div class="panel-title"><div><h2>参与者决策</h2><p>参与者集合在本轮创建时冻结，旧轮决策不会进入当前轮</p></div><select><option>全部状态</option><option>待处理</option><option>已通过</option></select></div>
+      <div class="table"><table><thead><tr><th>参与者</th><th>角色</th><th>决策</th><th>附加条件</th><th>截止时间</th></tr></thead><tbody>
+        <tr><td><b>王楠</b><small>finance-01</small></td><td>财务负责人</td><td><em class="approved">通过</em></td><td>无</td><td>已完成</td></tr>
+        <tr><td><b>李卓</b><small>legal-03</small></td><td>法务审核</td><td><em class="pending">待处理</em></td><td>需确认责任上限</td><td class="urgent">今天 17:30</td></tr>
+        <tr><td><b>周敏</b><small>risk-02</small></td><td>风险控制</td><td><em class="adjust">要求调整</em></td><td>补充跨境依据</td><td>明天 12:00</td></tr>
+        <tr><td><b>陈宇</b><small>owner-01</small></td><td>提案负责人</td><td><em class="approved">通过</em></td><td>发布前复核</td><td>已完成</td></tr>
+      </tbody></table></div>
+    </section>
+    <aside><h2>轮次时间线</h2><ol><li><time>15:36</time><div><b>证据链校验完成</b><p>18 个节点，序列与前序哈希一致</p></div></li><li><time>14:10</time><div><b>风险控制要求调整</b><p>决策凭据 DEC-042 已写入审计历史</p></div></li><li><time>09:00</time><div><b>第 4 轮开始</b><p>提案摘要与 8 名参与者已冻结</p></div></li></ol></aside>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>
