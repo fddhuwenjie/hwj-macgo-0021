@@ -112,3 +112,60 @@ func TestBuildRoundTimelineOrdersEqualTimestamps(t *testing.T) {
 		t.Fatalf("filtered = %#v", filtered)
 	}
 }
+
+// TestBuildRoundHealthLatestVersionWinsOnTiedTimestamp guards the version
+// selection link. Two versions of the same participant's decision land at the
+// same timestamp (a fixed or coarse clock). The later retry must be the
+// effective verdict; the summary must not retain the old version.
+func TestBuildRoundHealthLatestVersionWinsOnTiedTimestamp(t *testing.T) {
+	round := testRound(t)
+	at := round.CreatedAt.Add(time.Minute)
+	round.Decisions = []domain.Decision{
+		decision(t, "d-approve", "p1", domain.DecisionApprove, at),
+		decision(t, "d-reject", "p1", domain.DecisionReject, at),
+	}
+	report := BuildRoundHealth(round, at.Add(time.Minute))
+	if !report.Validate() {
+		t.Fatalf("report should validate: %#v", report)
+	}
+	if report.ApprovedCount != 0 || report.RejectedCount != 1 {
+		t.Fatalf("latest version not isolated: approved=%d rejected=%d verdict=%v",
+			report.ApprovedCount, report.RejectedCount, verdictOf(report, "p1"))
+	}
+	view, ok := report.Participant("p1")
+	if !ok || view.Verdict != domain.DecisionReject {
+		t.Fatalf("p1 effective verdict = %v, want reject", view.Verdict)
+	}
+	if len(report.DuplicateDecisionIDs) != 1 || report.DuplicateDecisionIDs[0] != "d-reject" {
+		t.Fatalf("duplicates = %#v", report.DuplicateDecisionIDs)
+	}
+}
+
+// TestBuildRoundHealthLatestVersionWinsOnAdjacentTimestamp covers the adjacent
+// time case: two decisions one nanosecond apart must still isolate by the
+// latest version, with no reliance on ID ordering.
+func TestBuildRoundHealthLatestVersionWinsOnAdjacentTimestamp(t *testing.T) {
+	round := testRound(t)
+	at := round.CreatedAt.Add(time.Minute)
+	round.Decisions = []domain.Decision{
+		decision(t, "d-zzz", "p1", domain.DecisionApprove, at),
+		decision(t, "d-aaa", "p1", domain.DecisionRequestChanges, at.Add(1)),
+	}
+	report := BuildRoundHealth(round, at.Add(time.Minute))
+	view, ok := report.Participant("p1")
+	if !ok || view.Verdict != domain.DecisionRequestChanges {
+		t.Fatalf("p1 effective verdict = %v, want request_changes", view.Verdict)
+	}
+	if report.ChangesRequested != 1 || report.ApprovedCount != 0 {
+		t.Fatalf("summary retained old version: changes=%d approved=%d",
+			report.ChangesRequested, report.ApprovedCount)
+	}
+}
+
+func verdictOf(report RoundHealth, participantID string) domain.DecisionVerdict {
+	view, ok := report.Participant(participantID)
+	if !ok {
+		return ""
+	}
+	return view.Verdict
+}

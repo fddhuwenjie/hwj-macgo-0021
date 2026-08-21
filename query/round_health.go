@@ -49,8 +49,17 @@ type RoundHealth struct {
 
 // BuildRoundHealth derives a stable report from a frozen round. If a
 // participant submitted multiple non-idempotent decisions, only the newest
-// UpdatedAt value is the effective verdict while DecisionCount still records
-// the full history. This makes retries visible without double-counting votes.
+// decision is the effective verdict while DecisionCount still records the full
+// history. This makes retries visible without double-counting votes.
+//
+// Recency is decided by UpdatedAt, then CreatedAt. When those timestamps tie
+// (same or adjacent clock precision) the later retry wins: round.Decisions is
+// stored in append order, so a later-arriving decision is the participant's
+// newer intent. This isolates history by the latest version and keeps the tie
+// stable regardless of clock granularity. Decision IDs are deliberately NOT
+// used for recency because they are not monotonic under a coarse or fixed
+// clock (collisions collapse the ordering and would otherwise retain the old
+// version).
 func BuildRoundHealth(round *domain.Round, asOf time.Time) RoundHealth {
 	if asOf.IsZero() {
 		asOf = time.Now().UTC()
@@ -98,9 +107,10 @@ func BuildRoundHealth(round *domain.Round, asOf time.Time) RoundHealth {
 		view.Conditions += len(decision.Conditions)
 		if old, exists := latest[decision.ParticipantID]; exists {
 			report.DuplicateDecisionIDs = append(report.DuplicateDecisionIDs, decision.ID)
-			if newerDecision(decision, old) {
-				latest[decision.ParticipantID] = *decision.DeepCopy()
-			}
+			// old is the earlier iteration; the incoming decision is the later
+			// retry. latestDecision keeps the newer version and, on a timestamp
+			// tie, the later retry.
+			latest[decision.ParticipantID] = latestDecision(old, decision)
 			continue
 		}
 		latest[decision.ParticipantID] = *decision.DeepCopy()
@@ -140,17 +150,26 @@ func BuildRoundHealth(round *domain.Round, asOf time.Time) RoundHealth {
 	return report
 }
 
-func newerDecision(left, right domain.Decision) bool {
-	if left.UpdatedAt.After(right.UpdatedAt) {
-		return true
+// latestDecision returns the decision that represents the participant's newer
+// intent. prior is the decision seen earlier in the iteration; candidate is
+// the decision seen later. Because round.Decisions preserves append (retry)
+// order, when UpdatedAt and CreatedAt tie, candidate is the later retry and so
+// must win. This keeps the effective verdict stable when two versions of the
+// same object land at the same or adjacent time.
+func latestDecision(prior, candidate domain.Decision) domain.Decision {
+	switch {
+	case candidate.UpdatedAt.After(prior.UpdatedAt):
+		return *candidate.DeepCopy()
+	case candidate.UpdatedAt.Before(prior.UpdatedAt):
+		return *prior.DeepCopy()
+	case candidate.CreatedAt.After(prior.CreatedAt):
+		return *candidate.DeepCopy()
+	case candidate.CreatedAt.Before(prior.CreatedAt):
+		return *prior.DeepCopy()
+	default:
+		// Timestamps tie: preserve append order, so the later retry wins.
+		return *candidate.DeepCopy()
 	}
-	if left.UpdatedAt.Before(right.UpdatedAt) {
-		return false
-	}
-	if left.CreatedAt.After(right.CreatedAt) {
-		return true
-	}
-	return left.ID < right.ID
 }
 
 func participantHealthLess(left, right ParticipantHealth) bool {
