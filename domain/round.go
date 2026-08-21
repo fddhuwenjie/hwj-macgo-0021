@@ -3,9 +3,12 @@ package domain
 import "time"
 
 type ParticipantSnapshot struct {
-	ID       string
-	Name     string
-	Role     string
+	ID   string
+	Name string
+	Role string
+	// Weight is frozen with the participant set so quorum decisions remain
+	// stable even if the live participant record changes later.
+	Weight   int
 	JoinedAt time.Time
 }
 
@@ -32,6 +35,14 @@ func NewRound(id, proposalID, revisionID string, number int, summary Summary, pa
 	}
 	if len(participants) == 0 {
 		return nil, ErrInvalidArgument
+	}
+	for i := range participants {
+		if participants[i].ID == "" {
+			return nil, ErrInvalidArgument
+		}
+		if participants[i].Weight <= 0 {
+			participants[i].Weight = 1
+		}
 	}
 	return &Round{
 		Entity:       Entity{ID: id, Version: 1, CreatedAt: now, UpdatedAt: now},
