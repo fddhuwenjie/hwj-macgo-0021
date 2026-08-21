@@ -27,7 +27,7 @@ type RoundHealth struct {
 	RoundID              string              `json:"round_id"`
 	ProposalID           string              `json:"proposal_id"`
 	RevisionID           string              `json:"revision_id"`
-	RoundNumber          int                 `json:"round_number"`
+	RoundNumber          int                  `json:"round_number"`
 	State                domain.RoundState   `json:"state"`
 	AsOf                 time.Time           `json:"as_of"`
 	ParticipantCount     int                 `json:"participant_count"`
@@ -51,6 +51,12 @@ type RoundHealth struct {
 // participant submitted multiple non-idempotent decisions, only the newest
 // UpdatedAt value is the effective verdict while DecisionCount still records
 // the full history. This makes retries visible without double-counting votes.
+//
+// Every aggregate here is computed per participant, never per role. Two
+// participants sharing a role each carry their own frozen weight, so collapsing
+// approvals by role would drop a voter's weight and make ApprovedWeight
+// disagree with the frozen snapshot (and with RequiredWeight, which sums per
+// participant in domain.Round.QuorumRequirement).
 func BuildRoundHealth(round *domain.Round, asOf time.Time) RoundHealth {
 	if asOf.IsZero() {
 		asOf = time.Now().UTC()
@@ -83,7 +89,6 @@ func BuildRoundHealth(round *domain.Round, asOf time.Time) RoundHealth {
 	}
 
 	latest := make(map[string]domain.Decision, len(participants))
-	approvedRoles := make(map[string]int, len(participants))
 	for _, decision := range round.Decisions {
 		if decision.RoundID != round.ID || decision.ParticipantID == "" {
 			report.InvalidDecisionIDs = append(report.InvalidDecisionIDs, decision.ID)
@@ -107,6 +112,7 @@ func BuildRoundHealth(round *domain.Round, asOf time.Time) RoundHealth {
 		latest[decision.ParticipantID] = *decision.DeepCopy()
 	}
 
+	report.ApprovedWeight = 0
 	for id, decision := range latest {
 		view := &report.Participants[participants[id]]
 		view.Pending = false
@@ -116,17 +122,14 @@ func BuildRoundHealth(round *domain.Round, asOf time.Time) RoundHealth {
 		switch decision.Verdict {
 		case domain.DecisionApprove:
 			report.ApprovedCount++
-			approvedRoles[view.Role] = view.Weight
+			// Sum the frozen weight of each approving participant. Do not key
+			// by role: every participant counts, even if they share a role.
+			report.ApprovedWeight += view.Weight
 		case domain.DecisionRequestChanges:
 			report.ChangesRequested++
 		case domain.DecisionReject:
 			report.RejectedCount++
 		}
-	}
-
-	report.ApprovedWeight = 0
-	for _, weight := range approvedRoles {
-		report.ApprovedWeight += weight
 	}
 
 	for _, view := range report.Participants {
@@ -223,6 +226,9 @@ func (r RoundHealth) EffectiveDecisions() []ParticipantHealth {
 
 // FilterParticipants creates a deterministic report view without mutating the
 // original report. Empty verdict means no verdict filter.
+//
+// Aggregates are recomputed per participant so a filtered view never reuses a
+// role-keyed sum from the parent report.
 func (r RoundHealth) FilterParticipants(verdict domain.DecisionVerdict, pendingOnly bool) RoundHealth {
 	filtered := r
 	filtered.Participants = make([]ParticipantHealth, 0, len(r.Participants))

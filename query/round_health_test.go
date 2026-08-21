@@ -67,6 +67,69 @@ func TestBuildRoundHealthUsesFrozenWeightsAndLatestDecision(t *testing.T) {
 	}
 }
 
+// TestBuildRoundHealthSumsPerParticipantNotPerRole guards against the original
+// bug where two participants sharing a role and frozen weight collapsed into a
+// single vote: the round-health summary kept only the role's last weight for
+// ApprovedWeight and the quorum requirement counted only one role
+// representative. The snapshot below freezes two equal-weight "review"
+// participants plus one "owner" with weight 2. Total weight is 4, so the
+// majority threshold is 3; with both reviewers approving the approved weight
+// must be 2 (not 1) and, since 2 < 3, quorum is not met.
+func TestBuildRoundHealthSumsPerParticipantNotPerRole(t *testing.T) {
+	now := time.Date(2026, 8, 21, 10, 0, 0, 0, time.UTC)
+	round, err := domain.NewRound(
+		"round-1", "proposal-1", "revision-1", 1,
+		domain.Summary{Title: "summary"},
+		[]domain.ParticipantSnapshot{
+			{ID: "r1", Name: "Reviewer A", Role: "review", Weight: 2, JoinedAt: now},
+			{ID: "r2", Name: "Reviewer B", Role: "review", Weight: 2, JoinedAt: now},
+		}, now,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := round.CreatedAt.Add(time.Minute)
+	round.Decisions = []domain.Decision{
+		decision(t, "d-1", "r1", domain.DecisionApprove, base),
+		decision(t, "d-2", "r2", domain.DecisionApprove, base.Add(time.Second)),
+	}
+
+	// Domain threshold must sum per participant: 2 + 2 = 4, majority = 3.
+	if got := round.QuorumRequirement(); got != 3 {
+		t.Fatalf("QuorumRequirement = %d, want 3 (sum per participant, not per role)", got)
+	}
+	if got := round.TotalParticipantWeight(); got != 4 {
+		t.Fatalf("TotalParticipantWeight = %d, want 4", got)
+	}
+
+	report := BuildRoundHealth(round, base.Add(2*time.Minute))
+	if !report.Validate() {
+		t.Fatalf("report should validate: %#v", report)
+	}
+	// Threshold and total must agree with the frozen snapshot.
+	if report.TotalWeight != 4 || report.RequiredWeight != 3 {
+		t.Fatalf("weights = %d/%d, want 4/3", report.TotalWeight, report.RequiredWeight)
+	}
+	// Both reviewers approved, so both weights (2 + 2) must count. The old
+	// per-role collapse left ApprovedWeight == 2 (only the last voter).
+	if report.ApprovedWeight != 4 {
+		t.Fatalf("ApprovedWeight = %d, want 4 (sum per participant, not per role)", report.ApprovedWeight)
+	}
+	if report.ApprovedCount != 2 {
+		t.Fatalf("ApprovedCount = %d, want 2", report.ApprovedCount)
+	}
+	if !report.QuorumMet {
+		t.Fatal("QuorumMet = false, want true: 4 >= 3 with per-participant summation")
+	}
+
+	// FilterParticipants must keep the per-participant sum so a filtered view
+	// does not reintroduce the per-role collapse.
+	approved := report.FilterParticipants(domain.DecisionApprove, false)
+	if approved.ApprovedWeight != 4 || approved.ApprovedCount != 2 || !approved.QuorumMet {
+		t.Fatalf("filtered approved view = %#v, want ApprovedWeight=4", approved)
+	}
+}
+
 func TestRoundHealthFiltersAndPagesDefensively(t *testing.T) {
 	round := testRound(t)
 	base := round.CreatedAt.Add(time.Minute)

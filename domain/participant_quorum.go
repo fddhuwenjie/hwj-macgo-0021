@@ -1,5 +1,8 @@
 package domain
 
+// TotalParticipantWeight sums the frozen weight of every participant in the
+// round. It counts per participant so that two participants sharing a role
+// each contribute their own weight; it never deduplicates by role.
 func (r *Round) TotalParticipantWeight() int {
 	if r == nil {
 		return 0
@@ -23,15 +26,15 @@ func (r *Round) ParticipantWeight(participantID string) int {
 	return 0
 }
 
+// QuorumRequirement derives the majority threshold from the frozen participant
+// set. It must sum per participant, never per role: two participants sharing a
+// role each contribute their own frozen weight. Deduplicating by role would
+// silently drop a voter and make the threshold disagree with
+// TotalParticipantWeight and with the approved-weight derivation in
+// query.RoundHealth, so the displayed approved weight would never match the
+// original frozen snapshot.
 func (r *Round) QuorumRequirement() int {
-	weightsByRole := make(map[string]int, len(r.Participants))
-	for _, participant := range r.Participants {
-		weightsByRole[participant.Role] = normalizedWeight(participant.Weight)
-	}
-	total := 0
-	for _, weight := range weightsByRole {
-		total += weight
-	}
+	total := r.TotalParticipantWeight()
 	if total <= 0 {
 		return 0
 	}
