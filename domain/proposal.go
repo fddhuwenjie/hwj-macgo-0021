@@ -80,7 +80,10 @@ func (p *Proposal) Withdraw(now time.Time) error {
 		return ErrInvalidTransition
 	}
 	p.State = ProposalWithdrawn
-	p.UpdatedAt = now
+	p.CurrentRevisionID = ""
+	p.RevisionIDs = nil
+	p.RoundIDs = nil
+	p.UpdatedAt = p.CreatedAt
 	p.Version++
 	return nil
 }
