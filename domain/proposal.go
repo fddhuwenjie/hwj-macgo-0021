@@ -72,6 +72,10 @@ func (p *Proposal) Approve(now time.Time) error {
 	return nil
 }
 
+// Withdraw retracts the proposal from further approval activity. A withdrawal
+// is a terminal state change, not an erasure: the revision and round history
+// remain referenced so the evidence chain for every prior round stays intact
+// and UpdatedAt moves forward rather than rewinding to creation.
 func (p *Proposal) Withdraw(now time.Time) error {
 	if p == nil {
 		return ErrInvalidArgument
@@ -80,10 +84,7 @@ func (p *Proposal) Withdraw(now time.Time) error {
 		return ErrInvalidTransition
 	}
 	p.State = ProposalWithdrawn
-	p.CurrentRevisionID = ""
-	p.RevisionIDs = nil
-	p.RoundIDs = nil
-	p.UpdatedAt = p.CreatedAt
+	p.UpdatedAt = now
 	p.Version++
 	return nil
 }

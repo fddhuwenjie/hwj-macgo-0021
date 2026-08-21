@@ -35,7 +35,7 @@ func (e *Engine) Submit(ctx context.Context, id string) error {
 }
 
 func (e *Engine) RequestAdjustment(ctx context.Context, id string) error {
-	return e.transition(ctx, id, "withdrawn", "request_adjustment")
+	return e.transition(ctx, id, "pending_adjustment", "request_adjustment")
 }
 
 func (e *Engine) Withdraw(ctx context.Context, id string) error {
