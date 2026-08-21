@@ -142,8 +142,13 @@ func (r *Round) DeepCopy() *Round {
 	cp.Participants = CloneParticipantSnapshots(r.Participants)
 	cp.Decisions = make([]Decision, len(r.Decisions))
 	for i, d := range r.Decisions {
+		// Preserve the decision's owning RoundID. Rewriting it to the
+		// ProposalID here would silently re-attribute the decision to a
+		// different entity in every defensive copy, breaking
+		// ValidateRoundInvariants and letting a stale decision masquerade as a
+		// current-round approval in BuildRoundHealth / BuildRoundTimeline.
 		decision := d.DeepCopy()
-		decision.RoundID = r.ProposalID
+		decision.RoundID = r.ID
 		cp.Decisions[i] = *decision
 	}
 	cp.Summary = r.Summary.Clone()

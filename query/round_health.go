@@ -84,7 +84,7 @@ func BuildRoundHealth(round *domain.Round, asOf time.Time) RoundHealth {
 
 	latest := make(map[string]domain.Decision, len(participants))
 	for _, decision := range round.Decisions {
-		if (decision.RoundID != round.ID && decision.RoundID != round.ProposalID) || decision.ParticipantID == "" {
+		if !decisionBelongsToRound(decision, round) || decision.ParticipantID == "" {
 			report.InvalidDecisionIDs = append(report.InvalidDecisionIDs, decision.ID)
 			continue
 		}
@@ -164,6 +164,17 @@ func participantHealthLess(left, right ParticipantHealth) bool {
 		return left.LastDecisionAt.Before(right.LastDecisionAt)
 	}
 	return left.ID < right.ID
+}
+
+// decisionBelongsToRound is the single source of truth for whether a decision
+// counts as a member of a round in derived read models. It compares against
+// the round identifier only — never the proposal identifier — so a decision
+// whose RoundID was corrupted to the ProposalID (for example by a buggy
+// defensive copy) is rejected as invalid instead of being counted as a
+// current-round approval. BuildRoundHealth and BuildRoundTimeline share this
+// predicate so they cannot disagree about ownership.
+func decisionBelongsToRound(decision domain.Decision, round *domain.Round) bool {
+	return round != nil && decision.RoundID == round.ID
 }
 
 // Validate verifies report invariants before a report is exported or cached.

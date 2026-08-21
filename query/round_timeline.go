@@ -70,7 +70,7 @@ func BuildRoundTimeline(round *domain.Round, evidence []domain.EvidenceNode, opt
 	}
 	if options.IncludeDecisions {
 		for _, decision := range round.Decisions {
-			if decision.RoundID != round.ID || !withinWindow(decision.UpdatedAt, options) {
+			if !decisionBelongsToRound(decision, round) || !withinWindow(decision.UpdatedAt, options) {
 				continue
 			}
 			events = append(events, TimelineEvent{

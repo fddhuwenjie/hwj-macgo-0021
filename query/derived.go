@@ -5,6 +5,12 @@ import (
 	"time"
 )
 
+// CurrentBlockers returns the participants who have not yet recorded a
+// decision in the given round. roundID must be a round identifier; never pass a
+// proposal identifier in its place — doing so would let a decision whose
+// RoundID was corrupted to the ProposalID be counted as a current-round
+// decision and silently flip a blocked round to "approved". The comparison is
+// strictly against decisionRoundID(d) == roundID.
 func CurrentBlockers[P any, D any](
 	participants []P,
 	decisions []D,
