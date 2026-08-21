@@ -87,7 +87,8 @@ func (r *RoundReport) DeepCopy() *RoundReport {
 }
 
 func (r RoundReport) Validate() bool {
-	return r.Health.Validate() && query.ValidateTimelineFromReport(r.Health.RoundID, r.Timeline) && r.Digest.Total == len(r.Timeline)
+	expectedDigest := query.SummarizeTimeline(r.Timeline)
+	return r.Health.Validate() && query.ValidateTimelineFromReport(r.Health.RoundID, r.Timeline) && r.Digest.Total == expectedDigest.Total
 }
 
 // PageTimeline is the common application entry point for APIs that expose a

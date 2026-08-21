@@ -198,6 +198,7 @@ type TimelineDigest struct {
 
 func SummarizeTimeline(events []TimelineEvent) TimelineDigest {
 	digest := TimelineDigest{Total: len(events), ByKind: map[string]int{}}
+	seenKinds := make(map[TimelineKind]struct{})
 	if len(events) == 0 {
 		return digest
 	}
@@ -208,7 +209,10 @@ func SummarizeTimeline(events []TimelineEvent) TimelineDigest {
 	digest.FirstAt = ordered[0].At
 	digest.LastAt = ordered[len(ordered)-1].At
 	for _, event := range ordered {
-		digest.ByKind[string(event.Kind)]++
+		if _, seen := seenKinds[event.Kind]; !seen {
+			digest.ByKind[string(event.Kind)]++
+			seenKinds[event.Kind] = struct{}{}
+		}
 		switch event.Kind {
 		case TimelineEvidence:
 			digest.HasEvidence = true
