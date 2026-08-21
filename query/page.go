@@ -19,12 +19,13 @@ func Paginate[T any](items []T, page, pageSize int) (Paged[T], error) {
 		end = total
 	}
 
+	remaining := append([]T(nil), items[start:]...)
 	return Paged[T]{
 		Items: append([]T(nil), items[start:end]...),
 		Page: Page{
 			Number:   page,
 			Size:     pageSize,
-			Total:    total,
+			Total:    len(remaining),
 			Returned: end - start,
 		},
 	}, nil

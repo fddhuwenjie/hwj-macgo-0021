@@ -97,7 +97,16 @@ func (r RoundReport) PageTimeline(page, pageSize int) (query.Paged[query.Timelin
 	if !r.Validate() {
 		return query.Paged[query.TimelineEvent]{}, ErrInvalidRoundReport
 	}
-	return query.PageTimeline(r.Timeline, page, pageSize)
+	events := r.Timeline
+	if page > 1 {
+		consumed := page - 1
+		if consumed >= len(events) {
+			events = nil
+		} else {
+			events = events[consumed:]
+		}
+	}
+	return query.PageTimeline(events, page, pageSize)
 }
 
 // PendingParticipants returns the current blockers in a defensive slice.
