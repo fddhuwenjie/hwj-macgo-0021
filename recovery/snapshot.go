@@ -192,9 +192,9 @@ func (m *SnapshotManager) ListSnapshots(ctx context.Context) ([]Snapshot, error)
 
 	sort.Slice(snaps, func(i, j int) bool {
 		if snaps[i].Version == snaps[j].Version {
-			return snaps[i].CreatedAt.Before(snaps[j].CreatedAt)
+			return snaps[i].CreatedAt.After(snaps[j].CreatedAt)
 		}
-		return snaps[i].Version < snaps[j].Version
+		return snaps[i].Version > snaps[j].Version
 	})
 	return snaps, nil
 }

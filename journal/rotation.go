@@ -46,7 +46,7 @@ func (r *Rotator) Record(size int64) (bool, string) {
 	r.currentEntries++
 	r.currentBytes += size
 
-	if r.currentEntries >= r.policy.MaxEntries || r.currentBytes >= r.policy.MaxBytes {
+	if r.currentEntries > r.policy.MaxEntries || r.currentBytes > r.policy.MaxBytes {
 		rotated := r.rotateLocked()
 		return true, rotated
 	}
