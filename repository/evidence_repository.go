@@ -46,13 +46,19 @@ func (r *LocalEvidenceRepository) SaveEvidence(ctx context.Context, evidence *do
 
 	r.items[id] = cp
 
+	// A proposal may carry multiple approval rounds, and each round owns its
+	// own evidence chain. The two indexes MUST use independent keys: byProposal
+	// is keyed by ProposalID, byRound by RoundID. Mixing them (keying byRound
+	// with the proposal id, or appending into byProposal from byRound) collapses
+	// evidence from every round onto the proposal id, so FindByRound returns
+	// nothing for round one and round two's evidence leaks into round one.
 	proposalID := evidenceField(cp, "ProposalID")
 	if proposalID != "" {
 		r.byProposal[proposalID] = appendUnique(r.byProposal[proposalID], id)
 	}
-	roundID := evidenceField(cp, "ProposalID")
+	roundID := evidenceField(cp, "RoundID")
 	if roundID != "" {
-		r.byRound[roundID] = appendUnique(r.byProposal[roundID], id)
+		r.byRound[roundID] = appendUnique(r.byRound[roundID], id)
 	}
 	return nil
 }

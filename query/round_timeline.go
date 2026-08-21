@@ -53,6 +53,13 @@ func DefaultTimelineOptions() TimelineOptions {
 // BuildRoundTimeline combines round decisions and evidence nodes into one
 // deterministic sequence. Equal timestamps are ordered by kind, sequence and
 // ID, avoiding flaky history pages when the clock has coarse precision.
+//
+// Evidence must be scoped to the round, never the proposal. A proposal can run
+// more than one approval round, and each round owns its own evidence chain; a
+// proposal-keyed test (node.ProposalID == round.ProposalID) admits evidence
+// from later rounds into an earlier round's timeline. Membership is therefore
+// gated on RoundID first, and the proposal match is kept only as a defensive
+// sanity check for callers that still pass a proposal-scoped slice.
 func BuildRoundTimeline(round *domain.Round, evidence []domain.EvidenceNode, options TimelineOptions) []TimelineEvent {
 	if round == nil {
 		return nil
@@ -82,8 +89,7 @@ func BuildRoundTimeline(round *domain.Round, evidence []domain.EvidenceNode, opt
 	}
 	if options.IncludeEvidence {
 		for _, node := range evidence {
-			belongsToProposal := node.ProposalID == round.ProposalID
-			if !belongsToProposal {
+			if !evidenceBelongsToRound(node, round) {
 				continue
 			}
 			if !withinWindow(node.CreatedAt, options) {
@@ -101,6 +107,23 @@ func BuildRoundTimeline(round *domain.Round, evidence []domain.EvidenceNode, opt
 		return timelineLess(events[i], events[j])
 	})
 	return events
+}
+
+// evidenceBelongsToRound decides whether an evidence node belongs to the given
+// round's timeline. RoundID is authoritative: it must match the round. When
+// the node carries no RoundID (legacy/proposal-scoped callers), the proposal
+// match is accepted so existing data still renders, but the timeline is then
+// only as narrow as the slice the caller supplied. Nodes whose RoundID is set
+// and differs from the round are rejected outright, which is what stops a
+// later round's evidence from leaking into an earlier round.
+func evidenceBelongsToRound(node domain.EvidenceNode, round *domain.Round) bool {
+	if round == nil {
+		return false
+	}
+	if node.RoundID != "" {
+		return node.RoundID == round.ID
+	}
+	return node.ProposalID != "" && node.ProposalID == round.ProposalID
 }
 
 func withinWindow(at time.Time, options TimelineOptions) bool {
