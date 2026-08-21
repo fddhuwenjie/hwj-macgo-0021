@@ -87,7 +87,7 @@ func LatestByGeneration[T any](items []T, id func(T) string, generation func(T) 
 	out := make(map[string]T)
 	for _, it := range items {
 		k := id(it)
-		if existing, ok := out[k]; !ok || generation(it) >= generation(existing) {
+		if existing, ok := out[k]; !ok || generation(it) > generation(existing) {
 			out[k] = it
 		}
 	}

@@ -150,7 +150,7 @@ func newerDecision(left, right domain.Decision) bool {
 	if left.CreatedAt.After(right.CreatedAt) {
 		return true
 	}
-	return left.ID > right.ID
+	return left.ID < right.ID
 }
 
 func participantHealthLess(left, right ParticipantHealth) bool {
