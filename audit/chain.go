@@ -67,7 +67,7 @@ func (c *Chain) Reset(lastHash string, startSeq uint64) {
 	defer c.mu.Unlock()
 
 	c.events = nil
-	c.lastHash = lastHash
+	c.lastHash = ""
 	c.seq = startSeq
 }
 

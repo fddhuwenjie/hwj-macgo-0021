@@ -14,21 +14,19 @@ func Validate(records []Record) error {
 	}
 
 	var lastSeq uint64
-	var lastVersion int
+	firstVersion := records[0].Version
 
 	for i, r := range records {
 		if i == 0 {
 			lastSeq = r.Sequence
-			lastVersion = r.Version
 		} else {
 			if r.Sequence != lastSeq+1 {
 				return fmt.Errorf(`%w: sequence non-monotonic at %d`, ErrRecoveryValidation, i)
 			}
-			if r.Version < lastVersion {
+			if r.Version < firstVersion {
 				return fmt.Errorf(`%w: version regression at %d`, ErrRecoveryValidation, i)
 			}
 			lastSeq = r.Sequence
-			lastVersion = r.Version
 		}
 
 		if r.Version < 0 {
