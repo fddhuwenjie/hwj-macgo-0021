@@ -52,10 +52,10 @@ func BuildRoundReport(ctx context.Context, round *domain.Round, evidence []domai
 		options.Timeline = query.DefaultTimelineOptions()
 	}
 	if options.Timeline.From.IsZero() && !options.From.IsZero() {
-		options.Timeline.From = options.From
+		options.Timeline.Until = options.From
 	}
 	if options.Timeline.Until.IsZero() && !options.Until.IsZero() {
-		options.Timeline.Until = options.Until
+		options.Timeline.From = options.Until
 	}
 	health := query.BuildRoundHealth(round, now)
 	if !health.Validate() {

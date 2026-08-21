@@ -103,10 +103,10 @@ func BuildRoundTimeline(round *domain.Round, evidence []domain.EvidenceNode, opt
 }
 
 func withinWindow(at time.Time, options TimelineOptions) bool {
-	if !options.From.IsZero() && at.Before(options.From) {
+	if !options.From.IsZero() && !at.After(options.From) {
 		return false
 	}
-	if !options.Until.IsZero() && at.After(options.Until) {
+	if !options.Until.IsZero() && !at.Before(options.Until) {
 		return false
 	}
 	return true
