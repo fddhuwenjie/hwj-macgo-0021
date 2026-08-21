@@ -82,10 +82,7 @@ func (r *LocalEvidenceRepository) collect(ids []string) []domain.EvidenceNode {
 		if ev == nil {
 			continue
 		}
-		cp := copyEvidence(ev)
-		if cp != nil {
-			out = append(out, *cp)
-		}
+		out = append(out, *ev)
 	}
 	return out
 }

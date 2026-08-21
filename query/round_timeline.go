@@ -92,7 +92,7 @@ func BuildRoundTimeline(round *domain.Round, evidence []domain.EvidenceNode, opt
 				ID: node.ID, RoundID: round.ID, Kind: TimelineEvidence,
 				Action: "evidence_recorded", EventType: node.EventType,
 				Sequence: node.Sequence, At: node.CreatedAt,
-				Details: cloneDetails(node.Payload),
+				Details: node.Payload,
 			})
 		}
 	}
