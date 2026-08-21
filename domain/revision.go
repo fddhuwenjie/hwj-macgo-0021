@@ -34,8 +34,10 @@ func (r *Revision) DeepCopy() *Revision {
 		return nil
 	}
 	cp := *r
-	cp.ProposalID = ""
-	cp.ChangeSetID = ""
+	// Preserve ProposalID and ChangeSetID: a staged revision copy must keep
+	// its proposal and changeset associations. Blank-copying them dropped the
+	// links between a revision and its proposal/changeset, breaking the
+	// evidence chain on the work copy.
 	cp.Summary = r.Summary.Clone()
 	return &cp
 }

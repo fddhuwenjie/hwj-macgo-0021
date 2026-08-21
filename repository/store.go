@@ -461,8 +461,14 @@ func (t *tx) Commit(ctx context.Context) error {
 			if !ok {
 				return ErrNotFound
 			}
-			currentVersion := old.Version
-			if currentVersion < exp {
+			// Optimistic locking requires an exact version match. A stale
+			// transaction captured expectedVersion from a snapshot that a
+			// concurrently committed transaction has already superseded, so
+			// the committed version is now strictly greater than expected.
+			// The previous `currentVersion < exp` check let such a stale
+			// commit overwrite the newer result; reject any mismatch to
+			// preserve snapshot identity and refuse stale commits.
+			if old.Version != exp {
 				return ErrConflict
 			}
 		}
