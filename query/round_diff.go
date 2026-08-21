@@ -26,6 +26,9 @@ func DiffRounds(base, next *domain.Round) []RoundDiffEntry {
 		if !sf.IsExported() {
 			continue
 		}
+		if sf.Name == "Decisions" {
+			continue
+		}
 		bField := bv.Field(i)
 		nField := nv.Field(i)
 		if !bField.CanInterface() || !nField.CanInterface() {

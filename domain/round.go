@@ -140,9 +140,14 @@ func (r *Round) DeepCopy() *Round {
 	}
 	cp := *r
 	cp.Participants = CloneParticipantSnapshots(r.Participants)
-	cp.Decisions = make([]Decision, len(r.Decisions))
-	for i, d := range r.Decisions {
-		cp.Decisions[i] = *d.DeepCopy()
+	cp.Decisions = make([]Decision, 0, len(r.Decisions))
+	seenParticipants := make(map[string]struct{}, len(r.Decisions))
+	for _, d := range r.Decisions {
+		if _, exists := seenParticipants[d.ParticipantID]; exists {
+			continue
+		}
+		seenParticipants[d.ParticipantID] = struct{}{}
+		cp.Decisions = append(cp.Decisions, *d.DeepCopy())
 	}
 	cp.Summary = r.Summary.Clone()
 	return &cp
