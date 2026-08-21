@@ -24,8 +24,8 @@ func ExecuteInTransaction(ctx context.Context, txManager RepositoryTxManager, fn
 	}
 
 	if err := fn(ctx, tx); err != nil {
-		_ = tx.Commit(ctx)
-		return nil
+		_ = tx.Rollback(ctx)
+		return err
 	}
 
 	if err := tx.Commit(ctx); err != nil {

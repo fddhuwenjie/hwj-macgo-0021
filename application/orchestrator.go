@@ -25,7 +25,10 @@ func RunSteps(ctx context.Context, steps []Step) error {
 		}
 		err := step.Run(ctx)
 		if err != nil {
-			for i := 0; i < completed; i++ {
+			// Compensate in reverse order: later steps mutate state that
+			// earlier steps' Undo relies on, so the most recent change must be
+			// reverted before its predecessors can restore consistent state.
+			for i := completed - 1; i >= 0; i-- {
 				if steps[i].Undo != nil {
 					if undoErr := steps[i].Undo(ctx); undoErr != nil {
 						return fmt.Errorf("application: run step %q: %w; undo step %q: %v", step.Name, err, steps[i].Name, undoErr)
