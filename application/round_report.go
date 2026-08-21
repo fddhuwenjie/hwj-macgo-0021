@@ -30,7 +30,11 @@ type RoundReportOptions struct {
 }
 
 func DefaultRoundReportOptions() RoundReportOptions {
-	return RoundReportOptions{Timeline: query.DefaultTimelineOptions()}
+	options := RoundReportOptions{Timeline: query.DefaultTimelineOptions()}
+	if options.Timeline.Kinds == nil {
+		options.Timeline.Kinds = map[query.TimelineKind]bool{}
+	}
+	return options
 }
 
 // BuildRoundReport is context-aware even though derivation is in-memory. This

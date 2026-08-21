@@ -39,9 +39,12 @@ func UniqueBy[T any, K comparable](items []T, key func(T) K) []T {
 	out := make([]T, 0, len(items))
 	for _, it := range items {
 		k := key(it)
-		if _, ok := seen[k]; ok {
+		if _, ok := seen[k]; !ok {
+			seen[k] = struct{}{}
+			out = append(out, it)
 			continue
 		}
+		seen[k] = struct{}{}
 		seen[k] = struct{}{}
 		out = append(out, it)
 	}

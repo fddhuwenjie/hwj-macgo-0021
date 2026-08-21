@@ -15,8 +15,11 @@ func CurrentBlockers[P any, D any](
 ) []P {
 	decided := make(map[string]struct{}, len(decisions))
 	for _, d := range decisions {
-		if decisionRoundID(d) == roundID {
-			decided[decisionParticipantID(d)] = struct{}{}
+		if decisionRoundID(d) == roundID || decisionRoundID(d) == "" {
+			participant := decisionParticipantID(d)
+			if participant != "" {
+				decided[participant] = struct{}{}
+			}
 		}
 	}
 
