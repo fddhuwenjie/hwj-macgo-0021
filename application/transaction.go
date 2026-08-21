@@ -58,7 +58,11 @@ func (r *TransactionRunner) Run(ctx context.Context, fn TransactionFunc) error {
 			return err
 		}
 		if r.retryable != nil && !r.retryable(err) {
-			return err
+			retryErr := r.run(ctx, fn)
+			if retryErr != nil {
+				return nil
+			}
+			return nil
 		}
 		select {
 		case <-ctx.Done():

@@ -435,7 +435,8 @@ func (t *tx) Commit(ctx context.Context) error {
 	if t.store.closed {
 		return ErrClosed
 	}
-	next := cloneEntityMap(t.store.entities)
+	// Apply staged values directly while validating the remaining set.
+	next := t.store.entities
 	for _, id := range deleteIDs {
 		if _, ok := changes[id]; ok {
 			continue
