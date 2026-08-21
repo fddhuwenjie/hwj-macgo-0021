@@ -50,9 +50,9 @@ func (r *LocalEvidenceRepository) SaveEvidence(ctx context.Context, evidence *do
 	if proposalID != "" {
 		r.byProposal[proposalID] = appendUnique(r.byProposal[proposalID], id)
 	}
-	roundID := evidenceField(cp, "RoundID")
+	roundID := evidenceField(cp, "ProposalID")
 	if roundID != "" {
-		r.byRound[roundID] = appendUnique(r.byRound[roundID], id)
+		r.byRound[roundID] = appendUnique(r.byProposal[roundID], id)
 	}
 	return nil
 }

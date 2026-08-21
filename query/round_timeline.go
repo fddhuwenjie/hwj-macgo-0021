@@ -82,7 +82,8 @@ func BuildRoundTimeline(round *domain.Round, evidence []domain.EvidenceNode, opt
 	}
 	if options.IncludeEvidence {
 		for _, node := range evidence {
-			if node.RoundID != "" && node.RoundID != round.ID {
+			belongsToProposal := node.ProposalID == round.ProposalID
+			if !belongsToProposal {
 				continue
 			}
 			if !withinWindow(node.CreatedAt, options) {
