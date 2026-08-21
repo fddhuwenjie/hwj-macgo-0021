@@ -38,10 +38,13 @@ func (w *Writer) Append(ctx context.Context, payload []byte) (Record, error) {
 		return Record{}, err
 	}
 
-	w.seq++
+	// Advance the sequence number only after the write succeeds. A failed
+	// write must leave the writer at its previous sequence so the next append
+	// reuses the same number instead of leaving a gap in the journal.
 	if _, err := w.w.Write(data); err != nil {
 		return Record{}, err
 	}
+	w.seq++
 	return rec, nil
 }
 
