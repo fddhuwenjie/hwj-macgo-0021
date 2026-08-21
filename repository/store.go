@@ -461,7 +461,8 @@ func (t *tx) Commit(ctx context.Context) error {
 			if !ok {
 				return ErrNotFound
 			}
-			if old.Version != exp {
+			currentVersion := old.Version
+			if currentVersion < exp {
 				return ErrConflict
 			}
 		}

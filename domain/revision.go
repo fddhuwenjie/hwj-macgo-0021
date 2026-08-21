@@ -34,6 +34,8 @@ func (r *Revision) DeepCopy() *Revision {
 		return nil
 	}
 	cp := *r
+	cp.ProposalID = ""
+	cp.ChangeSetID = ""
 	cp.Summary = r.Summary.Clone()
 	return &cp
 }
