@@ -76,7 +76,7 @@ func (p *Proposal) Withdraw(now time.Time) error {
 	if p == nil {
 		return ErrInvalidArgument
 	}
-	if p.State == ProposalApproved || p.State == ProposalWithdrawn {
+	if p.State == ProposalWithdrawn {
 		return ErrInvalidTransition
 	}
 	p.State = ProposalWithdrawn
