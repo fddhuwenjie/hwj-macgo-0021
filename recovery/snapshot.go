@@ -18,7 +18,7 @@ import (
 type Snapshot struct {
 	Version   int       `json:"version"`
 	CreatedAt time.Time `json:"created_at"`
-	Checksum  string    `json:"checksum"`
+	Checksum  string   `json:"checksum"`
 	File      string    `json:"file,omitempty"`
 }
 
@@ -147,7 +147,7 @@ func (m *SnapshotManager) ReadSnapshot(ctx context.Context, snapshot Snapshot) (
 	}
 	var state State
 	if err := json.Unmarshal(raw, &state); err != nil {
-		return State{}, fmt.Errorf("recovery: decode snapshot: %w", err)
+		return State{}, fmt.Errorf(`recovery: decode snapshot: %w`, err)
 	}
 	if state.Version != snapshot.Version {
 		return State{}, errors.New("recovery: snapshot version mismatch")
@@ -190,11 +190,15 @@ func (m *SnapshotManager) ListSnapshots(ctx context.Context) ([]Snapshot, error)
 		})
 	}
 
+	// Order oldest to newest. The head of the slice is then the oldest, so
+	// rotateLocked evicts the oldest first and the recovery window keeps the
+	// most recent snapshots. This also matches the query contract that
+	// ListSnapshots returns snapshots old-to-new.
 	sort.Slice(snaps, func(i, j int) bool {
 		if snaps[i].Version == snaps[j].Version {
-			return snaps[i].CreatedAt.After(snaps[j].CreatedAt)
+			return snaps[i].CreatedAt.Before(snaps[j].CreatedAt)
 		}
-		return snaps[i].Version > snaps[j].Version
+		return snaps[i].Version < snaps[j].Version
 	})
 	return snaps, nil
 }

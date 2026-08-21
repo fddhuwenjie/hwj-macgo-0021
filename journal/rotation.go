@@ -36,6 +36,10 @@ func (r *Rotator) CurrentSegment() string {
 	return r.currentSegment
 }
 
+// Record accounts for a newly written entry of the given size and decides
+// whether the active segment should rotate. It returns whether rotation
+// occurred and the segment that is now active: the new segment immediately
+// after a rotation, otherwise the still-current segment.
 func (r *Rotator) Record(size int64) (bool, string) {
 	if size < 0 {
 		size = 0
@@ -46,7 +50,10 @@ func (r *Rotator) Record(size int64) (bool, string) {
 	r.currentEntries++
 	r.currentBytes += size
 
-	if r.currentEntries > r.policy.MaxEntries || r.currentBytes > r.policy.MaxBytes {
+	// Rotate as soon as a limit is reached (>=), not one entry past it (>): the
+	// write that brings the segment to its limit must switch to the next segment
+	// immediately and report the new segment number to the caller.
+	if r.currentEntries >= r.policy.MaxEntries || r.currentBytes >= r.policy.MaxBytes {
 		rotated := r.rotateLocked()
 		return true, rotated
 	}
