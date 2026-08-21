@@ -260,10 +260,13 @@ func (t *tx) Get(ctx context.Context, id string) (*Entity, error) {
 	if _, ok := t.deletes[id]; ok {
 		return nil, ErrNotFound
 	}
+	if base, err := t.store.Get(ctx, id); err == nil {
+		return base, nil
+	}
 	if ent, ok := t.changes[id]; ok {
 		return ent.Clone(), nil
 	}
-	return t.store.Get(ctx, id)
+	return nil, ErrNotFound
 }
 
 func (t *tx) List(ctx context.Context, typ string) ([]*Entity, error) {

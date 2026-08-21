@@ -30,7 +30,7 @@ func NewEvidenceNode(id, proposalID, roundID, eventType, previousHash string, se
 		RoundID:      roundID,
 		Sequence:     sequence,
 		EventType:    eventType,
-		Payload:      CloneStringMap(payload),
+		Payload:      payload,
 		PreviousHash: previousHash,
 	}
 	n.Hash = n.computeHash()
