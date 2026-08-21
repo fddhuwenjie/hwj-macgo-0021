@@ -68,7 +68,13 @@ func (e *Engine) transition(ctx context.Context, id string, target string, event
 		if err := e.store.Save(ctx, agg); err != nil {
 			return Wrap(event, "save", err)
 		}
-		go e.audit(ctx, "application.transitioned", "event", event, "id", id, "state", agg.State(), "target", target)
+		// The audit must complete synchronously with the transition. Running it
+		// in a detached goroutine let the business call return while the audit
+		// event was still being written in the background, so callers observed a
+		// state change whose audit record did not yet exist. The idempotent
+		// branch above already runs its audit inline; do the same here so the
+		// transition and its audit are a single, observable unit.
+		e.audit(ctx, "application.transitioned", "event", event, "id", id, "state", agg.State(), "target", target)
 		return nil
 	})
 }

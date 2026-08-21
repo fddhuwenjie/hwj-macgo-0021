@@ -26,10 +26,21 @@ func (c *Chain) Append(ctx context.Context, actor, action, entityType, entityID 
 	}
 
 	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	// Advance the sequence number, previous hash, appended event and tail
+	// pointer in a single critical section.
+	//
+	// Splitting this into a read phase (seq++ / read lastHash) and a separate
+	// write phase (append / update lastHash) let two concurrent appenders both
+	// observe the same PrevHash during the gap and then fork the chain: a later
+	// event's PrevHash no longer equals the previous event's Hash, so Verify()
+	// reports ErrChainBroken, and the tail pointer lags so events appear briefly
+	// missing. Holding the lock across the whole advance keeps the transition
+	// atomic — PrevHash, the new event and lastHash move together.
 	c.seq++
 	sequence := c.seq
 	previous := c.lastHash
-	c.mu.Unlock()
 
 	e := Event{
 		Sequence:   sequence,
@@ -43,10 +54,8 @@ func (c *Chain) Append(ctx context.Context, actor, action, entityType, entityID 
 	}
 	e.Hash = e.ComputeHash()
 
-	c.mu.Lock()
 	c.events = append(c.events, e)
 	c.lastHash = e.Hash
-	c.mu.Unlock()
 
 	return e, nil
 }
