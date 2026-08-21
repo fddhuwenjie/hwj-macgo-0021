@@ -68,7 +68,7 @@ func (e *Engine) transition(ctx context.Context, id string, target string, event
 		if err := e.store.Save(ctx, agg); err != nil {
 			return Wrap(event, "save", err)
 		}
-		e.audit(ctx, "application.transitioned", "event", event, "id", id, "state", agg.State(), "target", target)
+		go e.audit(ctx, "application.transitioned", "event", event, "id", id, "state", agg.State(), "target", target)
 		return nil
 	})
 }

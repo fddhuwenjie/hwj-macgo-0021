@@ -26,23 +26,27 @@ func (c *Chain) Append(ctx context.Context, actor, action, entityType, entityID 
 	}
 
 	c.mu.Lock()
-	defer c.mu.Unlock()
-
 	c.seq++
+	sequence := c.seq
+	previous := c.lastHash
+	c.mu.Unlock()
+
 	e := Event{
-		Sequence:   c.seq,
+		Sequence:   sequence,
 		Timestamp:  time.Now().UTC(),
 		Actor:      actor,
 		Action:     action,
 		EntityType: entityType,
 		EntityID:   entityID,
 		Details:    CloneDetails(details),
-		PrevHash:   c.lastHash,
+		PrevHash:   previous,
 	}
 	e.Hash = e.ComputeHash()
 
+	c.mu.Lock()
 	c.events = append(c.events, e)
 	c.lastHash = e.Hash
+	c.mu.Unlock()
 
 	return e, nil
 }
