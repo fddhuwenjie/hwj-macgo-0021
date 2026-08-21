@@ -92,21 +92,14 @@ func (r RoundReport) Validate() bool {
 
 // PageTimeline is the common application entry point for APIs that expose a
 // large history. It deliberately pages after validation and never mutates the
-// report.
+// report. The page offset is applied exactly once, in the query pagination
+// layer, so that the reported Total always reflects the full timeline and no
+// event is dropped between pages.
 func (r RoundReport) PageTimeline(page, pageSize int) (query.Paged[query.TimelineEvent], error) {
 	if !r.Validate() {
 		return query.Paged[query.TimelineEvent]{}, ErrInvalidRoundReport
 	}
-	events := r.Timeline
-	if page > 1 {
-		consumed := page - 1
-		if consumed >= len(events) {
-			events = nil
-		} else {
-			events = events[consumed:]
-		}
-	}
-	return query.PageTimeline(events, page, pageSize)
+	return query.PageTimeline(r.Timeline, page, pageSize)
 }
 
 // PendingParticipants returns the current blockers in a defensive slice.
