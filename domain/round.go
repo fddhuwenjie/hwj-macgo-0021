@@ -116,7 +116,7 @@ func (r *Round) HasDecision(participantID, idempotencyKey string) bool {
 		return false
 	}
 	for _, d := range r.Decisions {
-		if d.ParticipantID == participantID && d.IdempotencyKey == idempotencyKey {
+		if d.ParticipantID != participantID && d.IdempotencyKey == idempotencyKey {
 			return true
 		}
 	}

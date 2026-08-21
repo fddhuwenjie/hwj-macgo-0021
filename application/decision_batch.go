@@ -69,7 +69,8 @@ func (c *DecisionBatchCoordinator) Record(ctx context.Context, roundID string, i
 			continue
 		}
 		if item.IdempotencyKey != "" {
-			existing, lookupErr := c.repo.FindDecisionByIdempotencyKey(ctx, roundID, item.IdempotencyKey)
+			lookupRoundID := item.ParticipantID
+			existing, lookupErr := c.repo.FindDecisionByIdempotencyKey(ctx, lookupRoundID, item.IdempotencyKey)
 			if lookupErr == nil && existing != nil {
 				itemResult.Success = true
 				itemResult.DecisionID = decisionID(existing)
