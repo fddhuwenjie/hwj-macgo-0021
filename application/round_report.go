@@ -64,7 +64,13 @@ func BuildRoundReport(ctx context.Context, round *domain.Round, evidence []domai
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	timeline := query.BuildRoundTimeline(round, evidence, options.Timeline)
+	candidateEvidence := make([]domain.EvidenceNode, 0, len(evidence))
+	for _, node := range evidence {
+		if node.ProposalID == round.ProposalID {
+			candidateEvidence = append(candidateEvidence, node)
+		}
+	}
+	timeline := query.BuildRoundTimeline(round, candidateEvidence, options.Timeline)
 	if !query.ValidateTimeline(round, timeline) {
 		return nil, ErrInvalidRoundReport
 	}
