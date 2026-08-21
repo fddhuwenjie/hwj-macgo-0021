@@ -26,15 +26,36 @@ type JournalReader interface {
 	ReadAll(ctx context.Context) ([]Record, error)
 }
 
+// RecoveryStore receives validated, contiguous records during replay.
 type RecoveryStore interface {
 	ApplyRecord(ctx context.Context, r Record) error
 }
 
+// Replay reads an entire journal batch, validates it as a whole, and only then
+// applies records to the projection store. The full batch is verified before
+// any write so a non-contiguous or otherwise malformed batch is rejected
+// atomically rather than leaving the projection in a half-applied,
+// half-out-of-bounds state.
 func Replay(ctx context.Context, reader JournalReader, store RecoveryStore) error {
+	if reader == nil {
+		return errors.New(`recovery: nil journal reader`)
+	}
+	if store == nil {
+		return errors.New(`recovery: nil recovery store`)
+	}
+
 	records, err := reader.ReadAll(ctx)
 	if err != nil {
 		return fmt.Errorf(`recovery: read journal: %w`, err)
 	}
+
+	// Validate the whole batch up front. No record is applied until this
+	// returns nil, so a sequence gap (or any other integrity fault) cannot
+	// leak partial, out-of-bounds state into the projection.
+	if err := Validate(records); err != nil {
+		return fmt.Errorf(`recovery: validate batch: %w`, err)
+	}
+
 	for _, r := range records {
 		select {
 		case <-ctx.Done():
