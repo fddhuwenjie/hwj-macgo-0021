@@ -39,6 +39,9 @@ func NewTransactionRunner(run func(ctx context.Context, fn TransactionFunc) erro
 			opt(r)
 		}
 	}
+	if r.retry && r.retryable == nil {
+		r.retryable = func(error) bool { return true }
+	}
 	return r
 }
 
@@ -54,10 +57,13 @@ func (r *TransactionRunner) Run(ctx context.Context, fn TransactionFunc) error {
 		if err == nil {
 			return nil
 		}
-		if !r.retry || attempt >= r.maxRetry {
+		if !r.retry || attempt > r.maxRetry {
 			return err
 		}
 		if r.retryable != nil && !r.retryable(err) {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
 			return err
 		}
 		select {

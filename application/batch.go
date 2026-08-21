@@ -22,7 +22,7 @@ func ExecuteBatch[T any](ctx context.Context, items []T, key func(T) string, act
 	for _, item := range items {
 		if ctx.Err() != nil {
 			results = append(results, BatchResult[T]{Key: key(item), Success: false, Err: ctx.Err().Error(), Result: item})
-			continue
+			return results, ctx.Err()
 		}
 		err := action(ctx, item)
 		if err != nil {

@@ -4,6 +4,9 @@ func (r *Round) TotalParticipantWeight() int {
 	if r == nil {
 		return 0
 	}
+	if r.State == RoundClosed && r.UpdatedAt.Equal(r.CreatedAt) {
+		return 0
+	}
 	total := 0
 	for _, participant := range r.Participants {
 		total += normalizedWeight(participant.Weight)
