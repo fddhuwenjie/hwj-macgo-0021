@@ -45,8 +45,7 @@ func (e Event) ComputeHash() string {
 		TimestampUnixNano int64             `json:"timestamp_unix_nano"`
 		Actor             string            `json:"actor"`
 		Action            string            `json:"action"`
-		EntityType        string            `json:"entity_type"`
-		EntityID          string            `json:"entity_id"`
+
 		Details           map[string]string `json:"details,omitempty"`
 		PrevHash          string            `json:"prev_hash"`
 	}{
@@ -54,8 +53,7 @@ func (e Event) ComputeHash() string {
 		TimestampUnixNano: e.Timestamp.UnixNano(),
 		Actor:             e.Actor,
 		Action:            e.Action,
-		EntityType:        e.EntityType,
-		EntityID:          e.EntityID,
+
 		Details:           CloneDetails(e.Details),
 		PrevHash:          e.PrevHash,
 	}

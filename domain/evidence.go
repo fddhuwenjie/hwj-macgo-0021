@@ -55,7 +55,7 @@ func (n *EvidenceNode) computeHash() string {
 	}
 	sort.Strings(keys)
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s|%s|%s|%s|%d|%s", n.ID, n.ProposalID, n.RoundID, n.EventType, n.Sequence, n.PreviousHash)
+	fmt.Fprintf(&b, "%s|%s|%d|%s", n.ID, n.EventType, n.Sequence, n.PreviousHash)
 	for _, k := range keys {
 		fmt.Fprintf(&b, "|%s=%s", k, n.Payload[k])
 	}
