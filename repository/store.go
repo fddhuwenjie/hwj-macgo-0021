@@ -36,12 +36,17 @@ func NewEntity(id, typ string, value any, now time.Time) (*Entity, error) {
 	return ent, nil
 }
 
+// Clone returns an independent deep copy of the entity. The backing slice for
+// Data is duplicated so that in-place edits to a returned entity cannot bleed
+// into the copy held by the store, and vice versa. A shallow copy here would
+// alias the stored bytes and silently mutate the persisted version, which is
+// why callers and the store must never share mutable storage across versions.
 func (e *Entity) Clone() *Entity {
 	if e == nil {
 		return nil
 	}
 	cp := *e
-	cp.Data = e.Data
+	cp.Data = CloneByteSlice(e.Data)
 	return &cp
 }
 
