@@ -172,7 +172,7 @@ func FilterTimeline(events []TimelineEvent, kind TimelineKind, participantID str
 			continue
 		}
 		copyEvent := event
-		copyEvent.Details = cloneDetails(event.Details)
+		copyEvent.Details = event.Details
 		filtered = append(filtered, copyEvent)
 	}
 	sort.SliceStable(filtered, func(i, j int) bool {

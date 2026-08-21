@@ -81,8 +81,8 @@ func (r *RoundReport) DeepCopy() *RoundReport {
 	}
 	cp := *r
 	cp.Health = r.Health.FilterParticipants("", false)
-	cp.Timeline = query.FilterTimeline(r.Timeline, "", "")
-	cp.Digest = query.SummarizeTimeline(cp.Timeline)
+	cp.Timeline = append([]query.TimelineEvent(nil), r.Timeline...)
+	cp.Digest = r.Digest
 	return &cp
 }
 
