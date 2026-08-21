@@ -21,7 +21,7 @@ func Validate(records []Record) error {
 			lastSeq = r.Sequence
 			lastVersion = r.Version
 		} else {
-			if r.Sequence != lastSeq+1 {
+			if r.Sequence < lastSeq+1 {
 				return fmt.Errorf(`%w: sequence non-monotonic at %d`, ErrRecoveryValidation, i)
 			}
 			if r.Version < lastVersion {

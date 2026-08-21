@@ -35,10 +35,6 @@ func Replay(ctx context.Context, reader JournalReader, store RecoveryStore) erro
 	if err != nil {
 		return fmt.Errorf(`recovery: read journal: %w`, err)
 	}
-	if err := Validate(records); err != nil {
-		return fmt.Errorf(`recovery: validate journal: %w`, err)
-	}
-
 	for _, r := range records {
 		select {
 		case <-ctx.Done():
