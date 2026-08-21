@@ -66,9 +66,10 @@ func BuildRoundReport(ctx context.Context, round *domain.Round, evidence []domai
 	}
 	candidateEvidence := make([]domain.EvidenceNode, 0, len(evidence))
 	for _, node := range evidence {
-		if node.ProposalID == round.ProposalID {
-			candidateEvidence = append(candidateEvidence, node)
+		if !evidenceBelongsToRound(node, round) {
+			continue
 		}
+		candidateEvidence = append(candidateEvidence, node)
 	}
 	timeline := query.BuildRoundTimeline(round, candidateEvidence, options.Timeline)
 	if !query.ValidateTimeline(round, timeline) {
@@ -79,6 +80,22 @@ func BuildRoundReport(ctx context.Context, round *domain.Round, evidence []domai
 		Timeline: append([]query.TimelineEvent(nil), timeline...),
 		Digest:   query.SummarizeTimeline(timeline),
 	}, nil
+}
+
+// evidenceBelongsToRound reports whether an evidence node belongs to a round's
+// report. A node bound to a specific round must match that round exactly;
+// otherwise evidence from an earlier round of the same proposal leaks into a
+// later round's report. Only proposal-level evidence (empty RoundID) is shared
+// across rounds of the same proposal. This mirrors query.includeEvidenceForRound
+// so the application pre-filter and the query builder cannot disagree.
+func evidenceBelongsToRound(node domain.EvidenceNode, round *domain.Round) bool {
+	if round == nil {
+		return false
+	}
+	if node.RoundID == "" {
+		return node.ProposalID == round.ProposalID
+	}
+	return node.RoundID == round.ID
 }
 
 func (r *RoundReport) DeepCopy() *RoundReport {

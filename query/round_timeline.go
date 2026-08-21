@@ -103,11 +103,16 @@ func BuildRoundTimeline(round *domain.Round, evidence []domain.EvidenceNode, opt
 }
 
 
+// includeEvidenceForRound decides whether an evidence node belongs to a
+// round's timeline. Evidence bound to a specific round must match that round
+// exactly: a node carrying round-1's RoundID must never appear in round-2's
+// report just because both rounds share a ProposalID. Only proposal-level
+// evidence (empty RoundID) is shared across rounds of the same proposal.
 func includeEvidenceForRound(round *domain.Round, node domain.EvidenceNode) bool {
 	if node.RoundID == "" {
 		return node.ProposalID == round.ProposalID
 	}
-	return node.RoundID == round.ID || node.ProposalID == round.ProposalID
+	return node.RoundID == round.ID
 }
 
 func withinWindow(at time.Time, options TimelineOptions) bool {

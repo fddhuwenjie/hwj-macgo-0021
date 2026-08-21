@@ -112,3 +112,81 @@ func TestBuildRoundTimelineOrdersEqualTimestamps(t *testing.T) {
 		t.Fatalf("filtered = %#v", filtered)
 	}
 }
+
+// TestBuildRoundTimelineIsolatesEvidenceAcrossRounds guards the cross-round
+// evidence leak: a node bound to round-1 must never surface in round-2's
+// timeline just because both rounds share proposal-1. Round-bound evidence is
+// scoped to its own round; only proposal-level evidence (empty RoundID) is
+// shared across rounds of the same proposal.
+func TestBuildRoundTimelineIsolatesEvidenceAcrossRounds(t *testing.T) {
+	now := time.Date(2026, 8, 21, 10, 0, 0, 0, time.UTC)
+	round1, err := domain.NewRound("round-1", "proposal-1", "revision-1", 1, domain.Summary{Title: "summary"}, []domain.ParticipantSnapshot{{ID: "p1", Weight: 1, JoinedAt: now}}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	round2, err := domain.NewRound("round-2", "proposal-1", "revision-2", 2, domain.Summary{Title: "summary"}, []domain.ParticipantSnapshot{{ID: "p1", Weight: 1, JoinedAt: now}}, now.Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	round1Evidence, err := domain.NewEvidenceNode("e-r1", "proposal-1", "round-1", "snapshot", "", 1, map[string]string{"round": "1"}, round1.CreatedAt.Add(time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	round2Evidence, err := domain.NewEvidenceNode("e-r2", "proposal-1", "round-2", "snapshot", "", 1, map[string]string{"round": "2"}, round2.CreatedAt.Add(time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Proposal-level evidence with no RoundID is shared across rounds.
+	proposalEvidence, err := domain.NewEvidenceNode("e-prop", "proposal-1", "", "proposal_level", "", 1, map[string]string{"shared": "true"}, round1.CreatedAt.Add(2*time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	allEvidence := []domain.EvidenceNode{*round1Evidence, *round2Evidence, *proposalEvidence}
+
+	round1Events := BuildRoundTimeline(round1, allEvidence, DefaultTimelineOptions())
+	if !ValidateTimeline(round1, round1Events) {
+		t.Fatalf("round-1 timeline invalid: %#v", round1Events)
+	}
+	round1IDs := timelineEventIDs(round1Events)
+	if !contains(round1IDs, "e-r1") || !contains(round1IDs, "e-prop") {
+		t.Fatalf("round-1 should include its own evidence and shared proposal evidence: %#v", round1IDs)
+	}
+	if contains(round1IDs, "e-r2") {
+		t.Fatalf("round-1 timeline leaked round-2 evidence: %#v", round1IDs)
+	}
+
+	round2Events := BuildRoundTimeline(round2, allEvidence, DefaultTimelineOptions())
+	if !ValidateTimeline(round2, round2Events) {
+		t.Fatalf("round-2 timeline invalid: %#v", round2Events)
+	}
+	round2IDs := timelineEventIDs(round2Events)
+	if !contains(round2IDs, "e-r2") || !contains(round2IDs, "e-prop") {
+		t.Fatalf("round-2 should include its own evidence and shared proposal evidence: %#v", round2IDs)
+	}
+	if contains(round2IDs, "e-r1") {
+		t.Fatalf("round-2 timeline leaked round-1 evidence: %#v", round2IDs)
+	}
+
+	round2Digest := SummarizeTimeline(round2Events)
+	if round2Digest.Total != 3 { // round_created + e-r2 + e-prop
+		t.Fatalf("round-2 digest total = %d, want 3 (round-1 evidence leaked): %#v", round2Digest.Total, round2Digest)
+	}
+}
+
+func timelineEventIDs(events []TimelineEvent) []string {
+	ids := make([]string, 0, len(events))
+	for _, e := range events {
+		ids = append(ids, e.ID)
+	}
+	return ids
+}
+
+func contains(haystack []string, needle string) bool {
+	for _, h := range haystack {
+		if h == needle {
+			return true
+		}
+	}
+	return false
+}
