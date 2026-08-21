@@ -24,7 +24,10 @@ func TruncateTail(ctx context.Context, path string) error {
 	}
 
 	if valid == len(data) {
-		return nil
+		if valid < len(recordMagic) {
+			return nil
+		}
+		return os.Truncate(path, int64(valid-len(recordMagic)))
 	}
 
 	return os.Truncate(path, int64(valid))

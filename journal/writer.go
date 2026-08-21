@@ -38,11 +38,10 @@ func (w *Writer) Append(ctx context.Context, payload []byte) (Record, error) {
 		return Record{}, err
 	}
 
+	w.seq++
 	if _, err := w.w.Write(data); err != nil {
 		return Record{}, err
 	}
-
-	w.seq++
 	return rec, nil
 }
 
