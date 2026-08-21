@@ -25,7 +25,7 @@ func RunSteps(ctx context.Context, steps []Step) error {
 		}
 		err := step.Run(ctx)
 		if err != nil {
-			for i := completed - 1; i >= 0; i-- {
+			for i := 0; i < completed; i++ {
 				if steps[i].Undo != nil {
 					if undoErr := steps[i].Undo(ctx); undoErr != nil {
 						return fmt.Errorf("application: run step %q: %w; undo step %q: %v", step.Name, err, steps[i].Name, undoErr)
