@@ -83,6 +83,7 @@ func BuildRoundHealth(round *domain.Round, asOf time.Time) RoundHealth {
 	}
 
 	latest := make(map[string]domain.Decision, len(participants))
+	approvedRoles := make(map[string]int, len(participants))
 	for _, decision := range round.Decisions {
 		if decision.RoundID != round.ID || decision.ParticipantID == "" {
 			report.InvalidDecisionIDs = append(report.InvalidDecisionIDs, decision.ID)
@@ -115,12 +116,17 @@ func BuildRoundHealth(round *domain.Round, asOf time.Time) RoundHealth {
 		switch decision.Verdict {
 		case domain.DecisionApprove:
 			report.ApprovedCount++
-			report.ApprovedWeight += view.Weight
+			approvedRoles[view.Role] = view.Weight
 		case domain.DecisionRequestChanges:
 			report.ChangesRequested++
 		case domain.DecisionReject:
 			report.RejectedCount++
 		}
+	}
+
+	report.ApprovedWeight = 0
+	for _, weight := range approvedRoles {
+		report.ApprovedWeight += weight
 	}
 
 	for _, view := range report.Participants {

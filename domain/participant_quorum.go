@@ -24,7 +24,14 @@ func (r *Round) ParticipantWeight(participantID string) int {
 }
 
 func (r *Round) QuorumRequirement() int {
-	total := r.TotalParticipantWeight()
+	weightsByRole := make(map[string]int, len(r.Participants))
+	for _, participant := range r.Participants {
+		weightsByRole[participant.Role] = normalizedWeight(participant.Weight)
+	}
+	total := 0
+	for _, weight := range weightsByRole {
+		total += weight
+	}
 	if total <= 0 {
 		return 0
 	}
