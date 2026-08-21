@@ -44,6 +44,8 @@ func NewSnapshotManager(dir string, keep int) *SnapshotManager {
 
 func (m *SnapshotManager) SetClock(now func() time.Time) {
 	if now != nil {
+		m.mu.Lock()
+		defer m.mu.Unlock()
 		m.now = now
 	}
 }
@@ -65,8 +67,14 @@ func (m *SnapshotManager) TakeSnapshot(ctx context.Context, state State) (*Snaps
 
 	sum := sha256.Sum256(payload)
 	checksum := hex.EncodeToString(sum[:])
-	ts := m.now().UTC().Format(`20060102T150405.000000000Z07:00`)
-	file := filepath.Join(m.dir, fmt.Sprintf("snapshot-%s-v%d.snap", ts, state.Version))
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	createdAt := m.now().UTC()
+	ts := createdAt.Format(`20060102T150405.000000000Z07:00`)
+	file, err := m.nextSnapshotPathLocked(ts, state.Version)
+	if err != nil {
+		return nil, err
+	}
 	tmp := file + ".tmp"
 
 	if err := os.WriteFile(tmp, payload, 0o644); err != nil {
@@ -79,17 +87,72 @@ func (m *SnapshotManager) TakeSnapshot(ctx context.Context, state State) (*Snaps
 
 	snap := &Snapshot{
 		Version:   state.Version,
-		CreatedAt: m.now().UTC(),
+		CreatedAt: createdAt,
 		Checksum:  checksum,
 		File:      file,
 	}
 
-	m.mu.Lock()
-	defer m.mu.Unlock()
 	if err := m.rotateLocked(ctx); err != nil {
 		return snap, err
 	}
 	return snap, nil
+}
+
+func (m *SnapshotManager) nextSnapshotPathLocked(timestamp string, version int) (string, error) {
+	base := fmt.Sprintf("snapshot-%s-v%d", timestamp, version)
+	for sequence := 0; sequence < 10_000; sequence++ {
+		name := base + ".snap"
+		if sequence > 0 {
+			name = fmt.Sprintf("%s-n%d.snap", base, sequence)
+		}
+		candidate := filepath.Join(m.dir, name)
+		if _, err := os.Stat(candidate); errors.Is(err, os.ErrNotExist) {
+			return candidate, nil
+		} else if err != nil {
+			return "", fmt.Errorf("recovery: inspect snapshot path: %w", err)
+		}
+	}
+	return "", errors.New("recovery: snapshot name space exhausted")
+}
+
+func (m *SnapshotManager) ReadSnapshot(ctx context.Context, snapshot Snapshot) (State, error) {
+	select {
+	case <-ctx.Done():
+		return State{}, ctx.Err()
+	default:
+	}
+	if snapshot.File == "" {
+		return State{}, errors.New("recovery: snapshot file is required")
+	}
+	root, err := filepath.Abs(m.dir)
+	if err != nil {
+		return State{}, fmt.Errorf("recovery: resolve snapshot dir: %w", err)
+	}
+	file, err := filepath.Abs(snapshot.File)
+	if err != nil {
+		return State{}, fmt.Errorf("recovery: resolve snapshot file: %w", err)
+	}
+	relative, err := filepath.Rel(root, file)
+	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+		return State{}, errors.New("recovery: snapshot file is outside manager directory")
+	}
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		return State{}, fmt.Errorf("recovery: read snapshot: %w", err)
+	}
+	sum := sha256.Sum256(raw)
+	checksum := hex.EncodeToString(sum[:])
+	if snapshot.Checksum != "" && snapshot.Checksum != checksum {
+		return State{}, errors.New("recovery: snapshot checksum mismatch")
+	}
+	var state State
+	if err := json.Unmarshal(raw, &state); err != nil {
+		return State{}, fmt.Errorf("recovery: decode snapshot: %w", err)
+	}
+	if state.Version != snapshot.Version {
+		return State{}, errors.New("recovery: snapshot version mismatch")
+	}
+	return state, nil
 }
 
 func (m *SnapshotManager) ListSnapshots(ctx context.Context) ([]Snapshot, error) {
