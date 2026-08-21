@@ -92,7 +92,10 @@ func BuildRoundTimeline(round *domain.Round, evidence []domain.EvidenceNode, opt
 				ID: node.ID, RoundID: round.ID, Kind: TimelineEvidence,
 				Action: "evidence_recorded", EventType: node.EventType,
 				Sequence: node.Sequence, At: node.CreatedAt,
-				Details: node.Payload,
+				// Clone the payload so a caller editing this event's Details
+				// cannot alias back into the source EvidenceNode and rewrite
+				// the evidence hash on the next read.
+				Details: cloneDetails(node.Payload),
 			})
 		}
 	}

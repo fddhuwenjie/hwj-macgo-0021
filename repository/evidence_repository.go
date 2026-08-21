@@ -82,7 +82,13 @@ func (r *LocalEvidenceRepository) collect(ids []string) []domain.EvidenceNode {
 		if ev == nil {
 			continue
 		}
-		out = append(out, *ev)
+		cp := *ev
+		// The struct copy above shares the Payload map header with the stored
+		// node. Callers mutate the returned details; without a deep copy they
+		// would write through to the store, invalidating the evidence hash and
+		// surfacing the rewritten payload on the next read.
+		cp.Payload = domain.CloneStringMap(ev.Payload)
+		out = append(out, cp)
 	}
 	return out
 }

@@ -112,3 +112,47 @@ func TestBuildRoundTimelineOrdersEqualTimestamps(t *testing.T) {
 		t.Fatalf("filtered = %#v", filtered)
 	}
 }
+
+// TestBuildRoundTimelineDoesNotAliasEvidencePayload reproduces the read-model
+// conversion aliasing bug: a caller that edits a returned event's Details must
+// not write back into the source EvidenceNode payload and invalidate its hash.
+func TestBuildRoundTimelineDoesNotAliasEvidencePayload(t *testing.T) {
+	round := testRound(t)
+	at := round.CreatedAt.Add(time.Minute)
+	evidence, err := domain.NewEvidenceNode("e-1", "proposal-1", "round-1", "snapshot", "",
+		1, map[string]string{"ok": "true", "stage": "frozen"}, at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	storedHash := evidence.Hash
+	nodes := []domain.EvidenceNode{*evidence}
+
+	events := BuildRoundTimeline(round, nodes, DefaultTimelineOptions())
+	var evEvent *TimelineEvent
+	for i := range events {
+		if events[i].Kind == TimelineEvidence {
+			evEvent = &events[i]
+			break
+		}
+	}
+	if evEvent == nil {
+		t.Fatalf("no evidence event: %#v", events)
+	}
+	if evEvent.Details["ok"] != "true" {
+		t.Fatalf("details before mutation = %#v", evEvent.Details)
+	}
+	// Edit the returned event's details; this must not reach the source node.
+	evEvent.Details["ok"] = "tampered"
+	evEvent.Details["injected"] = "yes"
+
+	if nodes[0].Payload["ok"] != "true" {
+		t.Fatalf("timeline aliased source payload: node = %#v", nodes[0].Payload)
+	}
+	if _, ok := nodes[0].Payload["injected"]; ok {
+		t.Fatalf("timeline aliased source payload: injected key survived = %#v", nodes[0].Payload)
+	}
+	if nodes[0].Hash != storedHash || !nodes[0].Verify() {
+		t.Fatalf("evidence hash invalidated by timeline: stored=%s got=%s verify=%v",
+			storedHash, nodes[0].Hash, nodes[0].Verify())
+	}
+}
