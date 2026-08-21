@@ -62,6 +62,12 @@ func (c *DecisionBatchCoordinator) Record(ctx context.Context, roundID string, i
 	now := c.now()
 	for _, item := range items {
 		itemResult := DecisionBatchItemResult{ParticipantID: item.ParticipantID}
+		if validationErr := validateDecisionInput(round, item); validationErr != nil {
+			itemResult.Error = validationErr.Error()
+			result.Items = append(result.Items, itemResult)
+			result.HasFailures = true
+			continue
+		}
 		if item.IdempotencyKey != "" {
 			existing, lookupErr := c.repo.FindDecisionByIdempotencyKey(ctx, roundID, item.IdempotencyKey)
 			if lookupErr == nil && existing != nil {
@@ -97,40 +103,47 @@ func (c *DecisionBatchCoordinator) Record(ctx context.Context, roundID string, i
 	return result, nil
 }
 
+func validateDecisionInput(round *domain.Round, item DecisionBatchItemInput) error {
+	if round == nil {
+		return errors.New("application: decision round is missing")
+	}
+	if item.ParticipantID == "" {
+		return errors.New("application: participant id is required")
+	}
+	if !round.HasParticipant(item.ParticipantID) {
+		return domain.ErrParticipantNotInRound
+	}
+	if item.IdempotencyKey == "" {
+		return errors.New("application: idempotency key is required")
+	}
+	if _, err := decisionVerdict(item.Status); err != nil {
+		return err
+	}
+	return nil
+}
+
 func (c *DecisionBatchCoordinator) buildDecision(roundID string, item DecisionBatchItemInput, now time.Time) (*domain.Decision, error) {
-	decision := reflect.New(reflect.TypeOf(domain.Decision{})).Elem()
 	id := newApplicationID("dec", now)
-	if !setField(decision, "ID", id) {
-		return nil, errors.New("application: cannot set decision ID")
+	verdict, err := decisionVerdict(item.Status)
+	if err != nil {
+		return nil, err
 	}
-	if !setField(decision, "RoundID", roundID) {
-		return nil, errors.New("application: cannot set round id")
-	}
-	if !setField(decision, "ParticipantID", item.ParticipantID) {
-		return nil, errors.New("application: cannot set participant id")
-	}
-	if item.Status != nil {
-		if !setField(decision, "Status", item.Status) {
-			if !setField(decision, "DecisionStatus", item.Status) {
-				return nil, errors.New("application: cannot set decision status")
-			}
+	return domain.NewDecision(id, roundID, item.ParticipantID, verdict, item.IdempotencyKey, item.Conditions, now)
+}
+
+func decisionVerdict(value interface{}) (domain.DecisionVerdict, error) {
+	switch typed := value.(type) {
+	case domain.DecisionVerdict:
+		if typed.Valid() {
+			return typed, nil
+		}
+	case string:
+		verdict := domain.DecisionVerdict(typed)
+		if verdict.Valid() {
+			return verdict, nil
 		}
 	}
-	if item.IdempotencyKey != "" {
-		_ = setField(decision, "IdempotencyKey", item.IdempotencyKey)
-	}
-	if !setField(decision, "CreatedAt", now) {
-		return nil, errors.New("application: cannot set created at")
-	}
-	if !setField(decision, "UpdatedAt", now) {
-		return nil, errors.New("application: cannot set updated at")
-	}
-	if len(item.Conditions) > 0 {
-		if !setConditionsField(decision, item.Conditions) {
-			return nil, errors.New("application: cannot set conditions")
-		}
-	}
-	return decision.Addr().Interface().(*domain.Decision), nil
+	return "", errors.New("application: invalid decision verdict")
 }
 
 func newApplicationID(prefix string, now time.Time) string {
