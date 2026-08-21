@@ -53,7 +53,17 @@ func (s *FileTaskStore) Save(ctx context.Context, tasks []Task) error {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	// Persist the latest task image even when the caller has already cancelled.
+	// Honor the lifecycle boundary: a cancelled context means the caller has
+	// aborted, so a late-arriving snapshot must not be committed to disk. This
+	// mirrors Load, which already refuses on a cancelled context, and prevents
+	// a shutdown-time failure image from becoming the "latest result" after
+	// restart.
+	select {
+	case <-ctx.Done():
+		return fmt.Errorf(`scheduler: save aborted: %w`, ctx.Err())
+	default:
+	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
 

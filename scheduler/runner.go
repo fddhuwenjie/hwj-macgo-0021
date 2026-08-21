@@ -191,6 +191,17 @@ func (r *Runner) execute(parent context.Context, t Task) {
 	err := r.handler(ctx, t)
 	now := r.now()
 
+	// Lifecycle boundary: if the runner's parent context was cancelled while
+	// the handler ran, neither apply the resulting state transition nor
+	// persist a late image. A per-task timeout cancels only the derived ctx,
+	// leaving parent.Err() nil, so retry state below is still recorded and
+	// saved. A shutdown cancels parent, in which case the on-disk image is
+	// left untouched and must not be overwritten by the failure snapshot — it
+	// must not survive restart as the "latest result".
+	if parent.Err() != nil {
+		return
+	}
+
 	r.mu.Lock()
 	current, ok := r.tasks[t.ID]
 	if !ok {
@@ -208,11 +219,11 @@ func (r *Runner) execute(parent context.Context, t Task) {
 	tasks := r.snapshotLocked()
 	r.mu.Unlock()
 
-	saveCtx := parent
-	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-		saveCtx = context.Background()
-	}
-	_ = r.store.Save(saveCtx, tasks)
+	// Persist under the lifecycle (parent) context, never under
+	// context.Background(). Save honors the boundary as a backstop: if parent
+	// is cancelled between the check above and the write, Save refuses rather
+	// than committing a late failure image.
+	_ = r.store.Save(parent, tasks)
 }
 
 func (r *Runner) snapshotLocked() []Task {
