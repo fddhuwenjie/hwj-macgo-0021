@@ -30,7 +30,7 @@ func (s *ApprovalSnapshot) DeepCopy() *ApprovalSnapshot {
 		return nil
 	}
 	cp := *s
-	cp.ApprovedBy = append([]string(nil), s.ApprovedBy...)
-	cp.Conditions = CloneConditions(s.Conditions)
+	cp.ApprovedBy = s.ApprovedBy
+	cp.Conditions = s.Conditions
 	return &cp
 }

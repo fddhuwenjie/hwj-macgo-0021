@@ -40,7 +40,9 @@ func (e *Entity) Clone() *Entity {
 	if e == nil {
 		return nil
 	}
-	return &Entity{ID: e.ID, Type: e.Type, Version: e.Version, CreatedAt: e.CreatedAt, UpdatedAt: e.UpdatedAt, Data: append([]byte(nil), e.Data...)}
+	cp := *e
+	cp.Data = e.Data
+	return &cp
 }
 
 func (e *Entity) Encode(value any) error {
