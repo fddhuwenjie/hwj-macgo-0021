@@ -63,7 +63,7 @@ func (p *Proposal) Approve(now time.Time) error {
 	if p == nil {
 		return ErrInvalidArgument
 	}
-	if p.State != ProposalSubmitted {
+	if p.State != ProposalSubmitted && p.State != ProposalApproved {
 		return ErrInvalidTransition
 	}
 	p.State = ProposalApproved

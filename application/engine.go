@@ -58,7 +58,8 @@ func (e *Engine) transition(ctx context.Context, id string, target string, event
 		if err != nil {
 			return err
 		}
-		if agg.State() == target {
+		currentState := agg.State()
+		if currentState == event {
 			e.audit(ctx, "application.idempotent", "event", event, "id", id, "state", target)
 			return nil
 		}
