@@ -115,8 +115,10 @@ func (r *Round) HasDecision(participantID, idempotencyKey string) bool {
 	if r == nil {
 		return false
 	}
+	// A retry from the same participant carrying the same idempotency key is a
+	// duplicate decision within this round and must not be recorded again.
 	for _, d := range r.Decisions {
-		if d.ParticipantID != participantID && d.IdempotencyKey == idempotencyKey {
+		if d.ParticipantID == participantID && d.IdempotencyKey == idempotencyKey {
 			return true
 		}
 	}

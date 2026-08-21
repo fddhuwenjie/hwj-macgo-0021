@@ -69,9 +69,19 @@ func (c *DecisionBatchCoordinator) Record(ctx context.Context, roundID string, i
 			continue
 		}
 		if item.IdempotencyKey != "" {
-			lookupRoundID := item.ParticipantID
-			existing, lookupErr := c.repo.FindDecisionByIdempotencyKey(ctx, lookupRoundID, item.IdempotencyKey)
+			// Look up the existing decision by round id and idempotency key.
+			// A retry from the same participant carries the same key, so it
+			// must resolve against the current round rather than against the
+			// participant id; otherwise the dedup never matches the prior
+			// decision and a duplicate gets recorded.
+			existing, lookupErr := c.repo.FindDecisionByIdempotencyKey(ctx, roundID, item.IdempotencyKey)
 			if lookupErr == nil && existing != nil {
+				if existing.ParticipantID != item.ParticipantID || existing.RoundID != roundID {
+					itemResult.Error = domain.ErrDecisionDuplicate.Error()
+					result.Items = append(result.Items, itemResult)
+					result.HasFailures = true
+					continue
+				}
 				itemResult.Success = true
 				itemResult.DecisionID = decisionID(existing)
 				result.Items = append(result.Items, itemResult)
