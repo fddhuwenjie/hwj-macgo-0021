@@ -208,7 +208,11 @@ func (r *Runner) execute(parent context.Context, t Task) {
 	tasks := r.snapshotLocked()
 	r.mu.Unlock()
 
-	_ = r.store.Save(parent, tasks)
+	saveCtx := parent
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		saveCtx = context.Background()
+	}
+	_ = r.store.Save(saveCtx, tasks)
 }
 
 func (r *Runner) snapshotLocked() []Task {

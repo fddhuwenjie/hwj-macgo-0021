@@ -50,12 +50,10 @@ func (s *FileTaskStore) Load(ctx context.Context) ([]Task, error) {
 }
 
 func (s *FileTaskStore) Save(ctx context.Context, tasks []Task) error {
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	default:
+	if ctx == nil {
+		ctx = context.Background()
 	}
-
+	// Persist the latest task image even when the caller has already cancelled.
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
