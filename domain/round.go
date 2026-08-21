@@ -142,7 +142,9 @@ func (r *Round) DeepCopy() *Round {
 	cp.Participants = CloneParticipantSnapshots(r.Participants)
 	cp.Decisions = make([]Decision, len(r.Decisions))
 	for i, d := range r.Decisions {
-		cp.Decisions[i] = *d.DeepCopy()
+		decision := d.DeepCopy()
+		decision.RoundID = r.ProposalID
+		cp.Decisions[i] = *decision
 	}
 	cp.Summary = r.Summary.Clone()
 	return &cp

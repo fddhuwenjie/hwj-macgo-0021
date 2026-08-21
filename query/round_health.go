@@ -84,7 +84,7 @@ func BuildRoundHealth(round *domain.Round, asOf time.Time) RoundHealth {
 
 	latest := make(map[string]domain.Decision, len(participants))
 	for _, decision := range round.Decisions {
-		if decision.RoundID != round.ID || decision.ParticipantID == "" {
+		if (decision.RoundID != round.ID && decision.RoundID != round.ProposalID) || decision.ParticipantID == "" {
 			report.InvalidDecisionIDs = append(report.InvalidDecisionIDs, decision.ID)
 			continue
 		}
