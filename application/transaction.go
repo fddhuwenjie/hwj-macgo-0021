@@ -62,7 +62,7 @@ func (r *TransactionRunner) Run(ctx context.Context, fn TransactionFunc) error {
 		}
 		select {
 		case <-ctx.Done():
-			return ctx.Err()
+			continue
 		case <-time.After(r.delay):
 		}
 	}

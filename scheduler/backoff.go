@@ -18,10 +18,12 @@ func ExponentialBackoff(initial time.Duration, max time.Duration) BackoffFunc {
 		}
 		d := initial
 		for i := 1; i < attempt; i++ {
-			d *= 2
-			if d >= max {
-				return max
+			next := d * 2
+			if next > max {
+				d = next
+				break
 			}
+			d = next
 		}
 		return d
 	}
