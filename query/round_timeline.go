@@ -198,7 +198,6 @@ type TimelineDigest struct {
 
 func SummarizeTimeline(events []TimelineEvent) TimelineDigest {
 	digest := TimelineDigest{Total: len(events), ByKind: map[string]int{}}
-	seenKinds := make(map[TimelineKind]struct{})
 	if len(events) == 0 {
 		return digest
 	}
@@ -208,11 +207,10 @@ func SummarizeTimeline(events []TimelineEvent) TimelineDigest {
 	})
 	digest.FirstAt = ordered[0].At
 	digest.LastAt = ordered[len(ordered)-1].At
+	// Every event contributes to its own kind tally. Deduplicating kinds here
+	// would make sum(ByKind) drift below Total, so every event must count.
 	for _, event := range ordered {
-		if _, seen := seenKinds[event.Kind]; !seen {
-			digest.ByKind[string(event.Kind)]++
-			seenKinds[event.Kind] = struct{}{}
-		}
+		digest.ByKind[string(event.Kind)]++
 		switch event.Kind {
 		case TimelineEvidence:
 			digest.HasEvidence = true
@@ -221,6 +219,45 @@ func SummarizeTimeline(events []TimelineEvent) TimelineDigest {
 		}
 	}
 	return digest
+}
+
+// Validate enforces the digest's own contract: the sum of every event-kind
+// tally must equal the total event count. BuildRoundReport and RoundReport
+// rely on this so a per-kind count can never silently drop below Total.
+func (d TimelineDigest) Validate() bool {
+	if d.Total < 0 {
+		return false
+	}
+	sum := 0
+	for _, count := range d.ByKind {
+		if count < 0 {
+			return false
+		}
+		sum += count
+	}
+	return sum == d.Total
+}
+
+// Equal reports whether two digests describe the same timeline. It compares
+// by value so a caller cannot mutate the shared ByKind map of one digest and
+// affect equality with another.
+func (d TimelineDigest) Equal(other TimelineDigest) bool {
+	if d.Total != other.Total ||
+		d.HasEvidence != other.HasEvidence ||
+		d.HasDecision != other.HasDecision ||
+		!d.FirstAt.Equal(other.FirstAt) ||
+		!d.LastAt.Equal(other.LastAt) {
+		return false
+	}
+	if len(d.ByKind) != len(other.ByKind) {
+		return false
+	}
+	for kind, count := range d.ByKind {
+		if other.ByKind[kind] != count {
+			return false
+		}
+	}
+	return true
 }
 
 // ValidateTimeline checks source relationships and deterministic ordering.

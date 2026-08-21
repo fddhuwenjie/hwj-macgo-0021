@@ -68,10 +68,17 @@ func BuildRoundReport(ctx context.Context, round *domain.Round, evidence []domai
 	if !query.ValidateTimeline(round, timeline) {
 		return nil, ErrInvalidRoundReport
 	}
+	digest := query.SummarizeTimeline(timeline)
+	// The digest and the application check share one contract: every
+	// event-kind tally must sum to Total. Without this guard a per-kind
+	// count could silently drop below Total while Validate still passes.
+	if !digest.Validate() {
+		return nil, ErrInvalidRoundReport
+	}
 	return &RoundReport{
 		Health:   health,
 		Timeline: append([]query.TimelineEvent(nil), timeline...),
-		Digest:   query.SummarizeTimeline(timeline),
+		Digest:   digest,
 	}, nil
 }
 
@@ -88,7 +95,14 @@ func (r *RoundReport) DeepCopy() *RoundReport {
 
 func (r RoundReport) Validate() bool {
 	expectedDigest := query.SummarizeTimeline(r.Timeline)
-	return r.Health.Validate() && query.ValidateTimelineFromReport(r.Health.RoundID, r.Timeline) && r.Digest.Total == expectedDigest.Total
+	// Re-derive the digest and require the stored digest to match it exactly
+	// AND that per-kind counts sum to Total. The first clause catches a digest
+	// that drifted from the timeline; the second closes the contract between
+	// derivation and this check so neither side can silently lie.
+	return r.Health.Validate() &&
+		query.ValidateTimelineFromReport(r.Health.RoundID, r.Timeline) &&
+		r.Digest.Equal(expectedDigest) &&
+		expectedDigest.Validate()
 }
 
 // PageTimeline is the common application entry point for APIs that expose a
